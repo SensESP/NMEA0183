@@ -88,6 +88,63 @@ void test_gsv_one_merged_emit_per_cycle(void) {
     beidou |= s.system == GNSSSystem::beidou;
   }
   TEST_ASSERT_TRUE(gps && glonass && galileo && beidou);
+
+  SKSatellitesInView output("navigation.gnss.satellitesInView");
+  output.set(last_emitted);
+  JsonDocument doc;
+  output.as_signalk_json(doc);
+  JsonObjectConst value = doc["value"];
+  TEST_ASSERT_EQUAL_INT(kExpectedTotal, value["count"].as<int>());
+  TEST_ASSERT_EQUAL_INT(kExpectedTotal, value["satellites"].size());
+  TEST_ASSERT_TRUE(value["gnss"].isUnbound());
+  JsonObjectConst first = value["satellites"][0];
+  TEST_ASSERT_EQUAL_STRING("GPS", first["system"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("GPS L1 C/A", first["signal"].as<const char*>());
+}
+
+void test_gsv_signalk_units_and_missing_values(void) {
+  SKSatellitesInView output("navigation.gnss.satellitesInView");
+  const float missing = Nullable<float>::invalid();
+  output.set({{GNSSSystem::gps, 5, 33, 48, 12, ""},
+              {GNSSSystem::gps, 8, 1, 288, Nullable<int>::invalid(), ""},
+              {GNSSSystem::gps, 13, missing, missing, 0, ""},
+              {GNSSSystem::unknown, Nullable<int>::invalid(), missing, missing,
+               Nullable<int>::invalid(), ""}});
+
+  JsonDocument doc;
+  output.as_signalk_json(doc);
+  TEST_ASSERT_EQUAL_STRING("navigation.gnss.satellitesInView",
+                           doc["path"].as<const char*>());
+  JsonObjectConst value = doc["value"];
+  TEST_ASSERT_EQUAL_STRING("GPS", value["gnss"].as<const char*>());
+  TEST_ASSERT_EQUAL_INT(3, value["count"].as<int>());
+  JsonArrayConst sats = value["satellites"];
+  TEST_ASSERT_EQUAL_INT(3, sats.size());
+  TEST_ASSERT_EQUAL_INT(5, sats[0]["id"].as<int>());
+  TEST_ASSERT_FLOAT_WITHIN(0.00001f, 0.57596f,
+                           sats[0]["elevation"].as<float>());
+  TEST_ASSERT_FLOAT_WITHIN(0.00001f, 0.83776f, sats[0]["azimuth"].as<float>());
+  TEST_ASSERT_EQUAL_INT(12, sats[0]["SNR"].as<int>());
+  TEST_ASSERT_TRUE(sats[0]["snr"].isUnbound());
+  TEST_ASSERT_FALSE(sats[1]["SNR"].isUnbound());
+  TEST_ASSERT_TRUE(sats[1]["SNR"].isNull());
+  TEST_ASSERT_FALSE(sats[2]["elevation"].isUnbound());
+  TEST_ASSERT_TRUE(sats[2]["elevation"].isNull());
+  TEST_ASSERT_FALSE(sats[2]["azimuth"].isUnbound());
+  TEST_ASSERT_TRUE(sats[2]["azimuth"].isNull());
+  TEST_ASSERT_TRUE(sats[2]["SNR"].is<int>());
+  TEST_ASSERT_EQUAL_INT(0, sats[2]["SNR"].as<int>());
+
+  output.set({{GNSSSystem::galileo, 8, 0, 0, 32, ""}});
+  output.as_signalk_json(doc);
+  TEST_ASSERT_EQUAL_STRING("GALILEO", doc["value"]["gnss"].as<const char*>());
+
+  output.set({});
+  output.as_signalk_json(doc);
+  TEST_ASSERT_EQUAL_INT(0, doc["value"]["count"].as<int>());
+  TEST_ASSERT_TRUE(doc["value"]["satellites"].is<JsonArray>());
+  TEST_ASSERT_EQUAL_INT(0, doc["value"]["satellites"].size());
+  TEST_ASSERT_TRUE(doc["value"]["gnss"].isUnbound());
 }
 
 #ifdef ARDUINO
@@ -95,6 +152,7 @@ void setup() {
   delay(2000);
   UNITY_BEGIN();
   RUN_TEST(test_gsv_one_merged_emit_per_cycle);
+  RUN_TEST(test_gsv_signalk_units_and_missing_values);
   UNITY_END();
 }
 
@@ -103,6 +161,7 @@ void loop() {}
 int main(int argc, char** argv) {
   UNITY_BEGIN();
   RUN_TEST(test_gsv_one_merged_emit_per_cycle);
+  RUN_TEST(test_gsv_signalk_units_and_missing_values);
   return UNITY_END();
 }
 #endif

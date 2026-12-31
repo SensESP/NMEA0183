@@ -3,6 +3,7 @@
 
 #include "sensesp/signalk/signalk_output.h"
 #include "sensesp/system/observablevalue.h"
+#include "sensesp/types/json.h"
 #include "sensesp/types/nullable.h"
 #include "sensesp/types/position.h"
 
@@ -59,6 +60,13 @@ struct GNSSData {
 };
 
 bool convertToJson(const GNSSSatellite& value, JsonVariant& dst);
+
+/** Publish a merged GSV cycle in Signal K's satellitesInView format. */
+class SKSatellitesInView : public SKOutput<std::vector<GNSSSatellite>> {
+ public:
+  using SKOutput<std::vector<GNSSSatellite>>::SKOutput;
+  void as_signalk_json(JsonDocument& doc) override;
+};
 
 /**
  * @brief Convenience container for RTK-specific GNSS data.
