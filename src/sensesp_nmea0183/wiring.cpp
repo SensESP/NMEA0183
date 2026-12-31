@@ -95,7 +95,7 @@ void ConnectGNSS(NMEA0183Parser* nmea_input, GNSSData* location_data) {
   location_data->variation.connect_to(new SKOutputFloat(
       "navigation.magneticVariation", "/SK Path/Magnetic Variation",
       new SKMetadata("rad", "Magnetic Variation")));
-  location_data->satellites.connect_to(new SKOutput<std::vector<GNSSSatellite>>(
+  location_data->satellites.connect_to(new SKSatellitesInView(
       "navigation.gnss.satellitesInView", "/SK Path/Satellites in View"));
 }
 
